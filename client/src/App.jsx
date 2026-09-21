@@ -20,6 +20,7 @@ export default function App(){return <Routes>
     <Route path="/painting" element={<ServicePage slug="painting"/>}/>
     <Route path="/renovation" element={<ServicePage slug="renovation"/>}/>
     <Route path="/handyman" element={<ServicePage slug="handyman"/>}/>
+    <Route path="/services/:slug" element={<ServicePage/>}/>
     <Route path="/products" element={<Products/>}/>
     <Route path="/products/:slug" element={<ProductDetail/>}/>
     <Route path="/cart" element={<Cart/>}/>

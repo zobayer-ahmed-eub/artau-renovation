@@ -1,26 +1,52 @@
 import React,{useEffect,useState} from 'react';
-import { Link } from 'react-router-dom';
+import { Link,useParams } from 'react-router-dom';
 import Seo from '../components/Seo';
 import { api } from '../api';
 
-const fallback={
- painting:{title:'Painting',short_description:'Interior and exterior painting with careful preparation and a clean, professional finish.',body:'From refreshes to full repaints, ARTAU focuses on surface preparation, tidy work areas and durable finishes. We can help with interior walls, ceilings, doors, trims, exterior surfaces and general repainting.'},
- renovation:{title:'Renovation',short_description:'Practical renovation work to improve the way your property looks, feels and functions.',body:'ARTAU supports renovation projects with a practical, detail-focused approach. Scope can include preparation, finishing work, repairs, upgrades and coordination across common property improvement tasks.'},
- handyman:{title:'Handyman',short_description:'Reliable help with repairs, maintenance, installations and the smaller jobs that keep a property in shape.',body:'For the jobs that do not need a full renovation, our handyman service covers everyday property maintenance, repairs, minor installations, patching, touch-ups and general improvement work.'}
-};
-const seo={
- painting:['Professional Painting Services | ARTAU Painting & Renovation','Professional interior and exterior painting services from ARTAU Painting & Renovation. Careful preparation, tidy workmanship and durable finishes.'],
- renovation:['Home Renovation Services | ARTAU Painting & Renovation','Renovation services for Australian homes and properties. ARTAU delivers practical upgrades, repairs and finishing work with clear communication.'],
- handyman:['Handyman Services | ARTAU Painting & Renovation','Reliable handyman services for repairs, maintenance, installations and property improvement jobs. Request a quote from ARTAU.']
-};
-export default function ServicePage({slug}){
-  const [s,setS]=useState(fallback[slug]);
-  useEffect(()=>{api.service(slug).then(setS).catch(()=>setS(fallback[slug]));},[slug]);
-  const [title,desc]=seo[slug];
+const legacy=new Set(['painting','renovation','handyman']);
+const canonicalFor=slug=>`https://artaurenovation.com.au${legacy.has(slug)?`/${slug}`:`/services/${slug}`}`;
+
+export default function ServicePage({slug:propSlug}){
+  const params=useParams();
+  const slug=propSlug||params.slug;
+  const [service,setService]=useState(null);
+  const [loading,setLoading]=useState(true);
+  const [error,setError]=useState('');
+
+  useEffect(()=>{
+    let live=true;
+    setLoading(true); setError('');
+    api.service(slug).then(data=>{if(live)setService(data)}).catch(e=>{if(live){setService(null);setError(e.message||'Service not found')}}).finally(()=>{if(live)setLoading(false)});
+    return()=>{live=false};
+  },[slug]);
+
+  if(loading)return <section className="section"><div className="container"><p>Loading service…</p></div></section>;
+  if(!service)return <section className="not-found"><Seo title="Service not found | ARTAU" description="" canonical={canonicalFor(slug)} noindex/><h1>404</h1><h2>Service unavailable</h2><p>{error||'This service is not currently available.'}</p><Link className="btn primary" to="/">Back to home</Link></section>;
+
+  const title=service.seo_title||`${service.title} | ARTAU Painting & Renovation`;
+  const desc=service.seo_description||service.short_description||`${service.title} services from ARTAU Painting & Renovation.`;
+  const showBooking=Number(service.booking_enabled)!==0;
+  const showQuote=Number(service.quote_enabled)!==0;
+
   return <>
-    <Seo title={title} description={desc} canonical={`https://artaurenovation.com.au/${slug}`}/>
-    <section className="page-hero"><div className="container narrow"><p className="eyebrow">ARTAU services</p><h1>{s.title}</h1><p className="lead">{s.short_description}</p>{Number(s.starting_price)>0&&<p className="service-price">{s.price_label||'From'} <strong>${Number(s.starting_price).toFixed(2)}</strong></p>}<div className="actions">{Number(s.booking_enabled)!==0&&<Link className="btn primary" to="/products">Book online</Link>}<Link className="btn ghost" to={`/contact?service=${slug}`}>Request a quote</Link><Link className="btn ghost" to="/projects">See our work</Link></div></div></section>
-    <section className="section"><div className="container content-grid"><article><h2>Built around good preparation.</h2><p>{s.body}</p><p>Every job starts with understanding the property, the required outcome and the practical details that affect access, preparation and timing.</p></article><aside className="feature-box"><h3>What you can expect</h3><ul><li>Clear scope before work begins</li><li>Careful preparation</li><li>Respect for your property</li><li>Tidy work areas</li><li>Practical communication</li><li>Final walkthrough</li></ul></aside></div></section>
-    <section className="section alt"><div className="container cta"><div><p className="eyebrow">Need a price?</p><h2>Send us the details.</h2><p>Photos and a short description help us understand the job faster.</p></div><Link className="btn primary" to={`/contact?service=${slug}`}>Request a free quote</Link></div></section>
-  </>
+    <Seo title={title} description={desc} canonical={canonicalFor(slug)}/>
+    <section className="page-hero"><div className={`container ${service.image?'service-hero-grid':'narrow'}`}>
+      <div>
+        <p className="eyebrow">{service.kicker||'ARTAU services'}</p>
+        <h1>{service.title}</h1>
+        <p className="lead">{service.short_description}</p>
+        {Number(service.starting_price)>0&&<p className="service-price">{service.price_label||'From'} <strong>${Number(service.starting_price).toFixed(2)}</strong>{service.price_unit&&<span> / {service.price_unit}</span>}</p>}
+        <div className="actions">
+          {showBooking&&<Link className="btn primary" to="/products">Book online</Link>}
+          {showQuote&&<Link className="btn ghost" to={`/contact?service=${encodeURIComponent(slug)}`}>Request a quote</Link>}
+          <Link className="btn ghost" to="/projects">See our work</Link>
+        </div>
+      </div>
+      {service.image&&<img className="service-hero-image" src={service.image} alt={service.title}/>} 
+    </div></section>
+
+    <section className="section"><div className="container content-grid"><article><h2>Built around good preparation.</h2><div className="service-body">{String(service.body||'').split('\n').filter(Boolean).map((p,i)=><p key={i}>{p}</p>)}</div><p>Every job starts with understanding the property, the required outcome and the practical details that affect access, preparation and timing.</p></article><aside className="feature-box"><h3>What you can expect</h3><ul><li>Clear scope before work begins</li><li>Careful preparation</li><li>Respect for your property</li><li>Tidy work areas</li><li>Practical communication</li><li>Final walkthrough</li></ul>{Number(service.duration_minutes)>0&&<p><strong>Typical duration:</strong> {service.duration_minutes} minutes</p>}</aside></div></section>
+
+    {showQuote&&<section className="section alt"><div className="container cta"><div><p className="eyebrow">Need a price?</p><h2>Send us the details.</h2><p>Photos and a short description help us understand the job faster.</p></div><Link className="btn primary" to={`/contact?service=${encodeURIComponent(slug)}`}>Request a free quote</Link></div></section>}
+  </>;
 }

@@ -24,22 +24,40 @@ async function initDb(){
 
   await db.query(`CREATE TABLE IF NOT EXISTS services (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    slug VARCHAR(80) UNIQUE NOT NULL,
+    slug VARCHAR(120) UNIQUE NOT NULL,
     title VARCHAR(150) NOT NULL,
     kicker VARCHAR(150) NULL,
     short_description TEXT NULL,
-    body TEXT NULL,
+    body LONGTEXT NULL,
     starting_price DECIMAL(10,2) DEFAULT 0,
     price_label VARCHAR(120) DEFAULT 'From',
+    price_unit VARCHAR(80) DEFAULT 'job',
+    image LONGTEXT NULL,
     booking_enabled TINYINT(1) DEFAULT 1,
+    quote_enabled TINYINT(1) DEFAULT 1,
+    nav_visible TINYINT(1) DEFAULT 1,
+    featured TINYINT(1) DEFAULT 0,
     duration_minutes INT DEFAULT 0,
+    seo_title VARCHAR(255) NULL,
+    seo_description TEXT NULL,
     sort_order INT DEFAULT 0,
-    active TINYINT(1) DEFAULT 1
+    active TINYINT(1) DEFAULT 1,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
   ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`);
   await ensureColumn('services','starting_price','DECIMAL(10,2) DEFAULT 0');
   await ensureColumn('services','price_label',"VARCHAR(120) DEFAULT 'From'");
+  await ensureColumn('services','price_unit',"VARCHAR(80) DEFAULT 'job'");
+  await ensureColumn('services','image','LONGTEXT NULL');
   await ensureColumn('services','booking_enabled','TINYINT(1) DEFAULT 1');
+  await ensureColumn('services','quote_enabled','TINYINT(1) DEFAULT 1');
+  await ensureColumn('services','nav_visible','TINYINT(1) DEFAULT 1');
+  await ensureColumn('services','featured','TINYINT(1) DEFAULT 0');
   await ensureColumn('services','duration_minutes','INT DEFAULT 0');
+  await ensureColumn('services','seo_title','VARCHAR(255) NULL');
+  await ensureColumn('services','seo_description','TEXT NULL');
+  await ensureColumn('services','created_at','TIMESTAMP DEFAULT CURRENT_TIMESTAMP');
+  await ensureColumn('services','updated_at','TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP');
 
   await db.query(`CREATE TABLE IF NOT EXISTS products (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -159,7 +177,7 @@ async function initDb(){
     ['handyman','Handyman','Repairs & maintenance','Reliable help with repairs, maintenance, installations and the smaller jobs that keep a property in shape.','For the jobs that do not need a full renovation, our handyman service covers everyday property maintenance, repairs, minor installations, patching, touch-ups and general improvement work.',0,'From',1,0,3]
   ];
   for(const s of services){
-    await db.query(`INSERT INTO services(slug,title,kicker,short_description,body,starting_price,price_label,booking_enabled,duration_minutes,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE title=VALUES(title)`,s);
+    await db.query(`INSERT IGNORE INTO services(slug,title,kicker,short_description,body,starting_price,price_label,booking_enabled,duration_minutes,sort_order) VALUES (?,?,?,?,?,?,?,?,?,?)`,s);
   }
 
   const email=process.env.ADMIN_EMAIL;
